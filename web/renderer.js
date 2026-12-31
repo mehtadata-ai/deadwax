@@ -14,10 +14,11 @@ export const ROOMS = {
   skylight:  { name: 'Skylight', exp: 1.05, sun: [-.62,.52,.42], sunCol: ['#ffe2b8', 8.5], gobo: 1, sky: ['#b9cbe6', 1.35], ground: ['#d9a98a', .6], wall: '#cf8266', table: ['#6d3f22', '#b97c48', 0], ink: '#fff1df', lights: [] },
   safelight: { name: 'Safelight', exp: 1.5, sky: ['#ff3a1c', .12], ground: ['#7a1408', .08], wall: '#b3a6a0', table: ['#4a4441', '#8a817b', 1], ink: '#ffb09a',
     lights: [{ c: [2.7,4.3,-2.75], u: [.6,0,0], v: [0,.2,.16], col: '#ff2408', p: 9 }, { c: [-4.6,5.2,2.8], u: [.8,0,.9], v: [.25,.9,-.2], col: '#ff3512', p: 9, hide: true }] },
-  backstage: { name: 'Backstage', exp: 1.25, sky: ['#4a55b0', .22], ground: ['#33205a', .14], wall: '#77767f', table: ['#101014', '#101014', 2], ink: '#ffffff', inkGain: 6, artLights: true,
+  backstage: { name: 'Backstage', exp: 1.25, sky: ['#4a55b0', .22], ground: ['#33205a', .14], wall: '#77767f', table: ['#101014', '#101014', 2], ink: '#ffffff', inkGain: 6, artLights: [0, 1],
     lights: [{ c: [-2.35,3.2,-2.95], u: [.05,0,0], v: [0,2.6,0], col: '#ff2f7d', p: 20 }, { c: [2.85,3.4,-2.95], u: [.05,0,0], v: [.55,2.5,0], col: '#1fb6ff', p: 20 }, { c: [1.2,6.2,3.6], u: [1.4,0,0], v: [0,.8,-.8], col: '#ffe9d6', p: 5.5, hide: true }] },
-  cyclorama: { name: 'Cyclorama', exp: 1.05, sky: ['#ffffff', .42], ground: ['#ffffff', .22], wall: '#e9b93a', table: ['#e9b93a', '#e9b93a', 2], ink: '#1a1712', artWall: true,
-    lights: [{ c: [-2.6,6.6,1.6], u: [2.0,0,0], v: [0,.5,1.3], col: '#fff4e4', p: 5.6, hide: true }] },
+  // A low lamp on the right, the last blue light through the window on the left. The glow behind the deck takes the cover's colour.
+  evening:   { name: 'Evening', exp: 1.55, sun: [-.62,.52,.42], sunCol: ['#6f93d6', 2.1], gobo: 1, sky: ['#4a6aa8', .2], ground: ['#3a2416', .06], wall: '#6b5a52', table: ['#3a2114', '#7a4a2a', 0], ink: '#ffd9a8', inkGain: 14, artLights: [0],
+    lights: [{ c: [.4,.9,-2.8], u: [1.6,0,0], v: [0,0,.08], col: '#ff9a4a', p: 9, hide: true }, { c: [4.9,5.3,-1.8], u: [.85,0,0], v: [0,-.6,.6], col: '#ffb070', p: 18, hide: true }, { c: [1.6,6.2,1.2], u: [.7,0,0], v: [0,0,.7], col: '#ffbf8a', p: 6, hide: true }] },
 };
 export const VINYLS = { black: ['Black', '#0a0a0b'], cherry: ['Cherry', '#8c0f1a'], bone: ['Bone', '#d9cfb8'], cobalt: ['Cobalt', '#1238a8'], art: ['From the art', null] };
 export const VIEWS = {
@@ -158,9 +159,9 @@ export class Renderer {
     v3('uArtAvg', P.avg); v3('uVinyl', lin(this.vinyl === 'art' ? P.main : (VINYLS[this.vinyl] || VINYLS.black)[1])); v3('uCart', lin(K.cart)); v3('uPiv', [K.pivot[0], K.rec + .185, K.pivot[1]]); v3('uTube', K.tubeP); if (K.shape) { const o = K.outline ??= outline(K); gl.uniform4fv(u.uOut, o.pts); gl.uniform2iv(u.uOutN, o.count); } v3('uSH', this.sh); gl.uniform1f(u.uLen, K.arm); gl.uniform2fv(u.uClip, this.clip); gl.uniform2fv(u.uSX, this.sx);
     gl.uniform4f(u.uBase, -.5 - (K.spin[0] - .5)*K.w, -(.5 - K.spin[1])*K.d, K.w, K.d);
     v3('uSunDir', norm(R.sun || [0,1,0])); v3('uSunCol', R.sunCol ? mul(lin(R.sunCol[0]), R.sunCol[1]) : [0,0,0]); gl.uniform1i(u.uGobo, R.gobo || 0); v3('uSky', mul(lin(R.sky[0]), R.sky[1])); v3('uGround', mul(lin(R.ground[0]), R.ground[1]));
-    const wall = R.artWall && on ? lin(P.main).map(v => .06 + v*.8) : lin(R.wall); v3('uWallCol', wall); v3('uTabA', R.artWall ? wall : lin(R.table[0])); v3('uTabB', lin(R.table[1])); gl.uniform1i(u.uTabKind, R.table[2]);
+    v3('uWallCol', lin(R.wall)); v3('uTabA', lin(R.table[0])); v3('uTabB', lin(R.table[1])); gl.uniform1i(u.uTabKind, R.table[2]);
     const C = [], U = [], V = [], E = [], S = [];
-    for (let i = 0; i < 3; i++) { const l = R.lights[i]; S.push(l && !l.hide ? 1 : 0); if (!l) { C.push(0,0,0); U.push(0,0,0); V.push(0,0,0); E.push(0,0,0); continue; } C.push(...l.c); U.push(...l.u); V.push(...l.v); let c = lin(l.col); if (R.artLights && on && i < 2) { c = lin(i ? P.second : P.main); const m = Math.max(...c, .05); c = c.map(x => .03 + (x/m) ** 1.3); } E.push(...mul(c, l.p)); }
+    for (let i = 0; i < 3; i++) { const l = R.lights[i]; S.push(l && !l.hide ? 1 : 0); if (!l) { C.push(0,0,0); U.push(0,0,0); V.push(0,0,0); E.push(0,0,0); continue; } C.push(...l.c); U.push(...l.u); V.push(...l.v); let c = lin(l.col); if (on && R.artLights?.includes(i)) { c = lin(i ? P.second : P.main); const m = Math.max(...c, .05); c = c.map(x => .03 + (x/m) ** 1.3); } E.push(...mul(c, l.p)); }
     gl.uniform1fv(u.uLVis, S); gl.uniform3fv(u.uLC, C); gl.uniform3fv(u.uLU, U); gl.uniform3fv(u.uLV, V); gl.uniform3fv(u.uLE, E); this.bind(u.uArt, 0, this.artTex); this.bind(u.uTop, 1, this.topTex); this.bind(u.uFront, 3, this.frontTex); this.bind(u.uNext, 2, this.nextTex); gl.uniform1i(u.uNextOn, this.nextOn);
     if (job.alpha < 1) gl.enable(gl.BLEND); gl.blendColor(0, 0, 0, job.alpha); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.BLEND); gl.disable(gl.SCISSOR_TEST);
     job.y += rows; this.stats.px += rows*(x1 - x0)*spp; if (job.y < y1 - y0) return; job.y = 0; job.n += spp;
@@ -180,7 +181,7 @@ export class Renderer {
     const gl = this.gl, { p, u } = this.bakeP, R = ROOMS[this.room]; gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, src.t[0]); gl.generateMipmap(gl.TEXTURE_2D);
     gl.useProgram(p); gl.bindFramebuffer(gl.FRAMEBUFFER, raw.f); gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1, gl.NONE, gl.NONE]); gl.viewport(0, 0, dst.w, dst.h); const b = this.camera(u, src.w, src.h), focus = this.cam.d > 6 ? b.d - .6 : b.d; this.bind(u.uA0, 0, src.t[0]); for (let i = 0; i < 4; i++) this.bind(u['uD' + i], 1 + i, light.t[i]); this.bind(u.uAlb, 5, src.t[5]); this.bind(u.uCov, 6, src.t[6]); this.bind(u.uArt, 7, this.artTex); this.bind(u.uText, 8, this.textTex);
     const sd = [.45,1.82,-2.62].reduce((s, v, i) => s + (v - b.pos[i])*b.z[i], 0); gl.uniform1f(u.uExp, R.exp); gl.uniform1f(u.uTextOn, this.textOn); gl.uniform1f(u.uCoc, this.cam.ap * Math.abs(sd - focus) / focus / 3.1); gl.uniform2f(u.uOut, dst.w, dst.h);
-    let ink = lin(R.ink); if (R.artWall && this.artLight) { const m = lin(this.pal.main); ink = m[0]*.21 + m[1]*.72 + m[2]*.07 > .3 ? [.05,.045,.04] : [5,5,5]; } else ink = mul(ink, R.artWall ? 1 : R.inkGain || 2.2); gl.uniform3fv(u.uInk, ink); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.drawBuffers([0, 1, 2, 3].map(i => gl.COLOR_ATTACHMENT0 + i));
+    gl.uniform3fv(u.uInk, mul(lin(R.ink), R.inkGain || 2.2)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.drawBuffers([0, 1, 2, 3].map(i => gl.COLOR_ATTACHMENT0 + i));
     const E = this.edge; gl.useProgram(E.p); gl.bindFramebuffer(gl.FRAMEBUFFER, dst.f); this.camera(E.u, src.w, src.h); gl.uniform1f(E.u.uAmt, Math.max(0, Math.min(1, 1.3 - job.n / 200))); this.bind(E.u.uC, 0, raw.t[0]); this.bind(E.u.uD, 1, raw.t[1]); this.bind(E.u.uNorm, 2, src.t[4]); this.bind(E.u.uCov, 3, src.t[6]); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.disable(gl.SCISSOR_TEST);
   }
   present() {

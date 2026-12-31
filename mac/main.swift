@@ -4,7 +4,7 @@ import WebKit
 import ServiceManagement
 
 let port = 4747, base = "http://localhost:\(port)/"
-let rooms = [("Skylight", "skylight"), ("Safelight", "safelight"), ("Backstage", "backstage"), ("Cyclorama", "cyclorama")]
+let rooms = [("Skylight", "skylight"), ("Safelight", "safelight"), ("Backstage", "backstage"), ("Evening", "evening")]
 let views = [("Wide", "wide"), ("Mid", "mid"), ("Close", "close"), ("Overhead", "top")]
 
 final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, NSMenuDelegate {

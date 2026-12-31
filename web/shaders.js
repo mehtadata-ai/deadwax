@@ -451,6 +451,7 @@ void main(){
         float D=a2/(PI*d*d)*.25/max(nv,.15); L+=T*min(D*max(dot(n,sd),0.)*F,6.)*uSunCol*(m.metal?m.alb:vec3(1)); }
       // Follow reflections and body colour in proportion to how much light each returns. A black surface is nearly all reflection.
       float P=m.metal?1.:max(F,min(.9,F/(F+(1.-F)*dot(m.alb,vec3(.3,.6,.1))+1e-5)));
+      if(b==0&&!m.metal&&m.spec>0.&&m.rough>.3&&uLE[0].r>0.) P=max(P,.35); // look for lamps in dull surfaces more often, so a rare hit doesn't leave a bright speck
       if(rnd()<P){ // specular bounce
         if(!m.metal) T*=F/P;
         vec3 h=normalize(n+onb(n,vec3(gauss()*m.rough*m.rough*.8,0.))); rd=reflect(rd,h); if(dot(rd,g)<=0.) rd=reflect(rd,g); if(m.metal) T*=m.alb; else if(b==0&&!vinyl) ch=ch==3?3:0; ro=p; spec=true; }
@@ -519,7 +520,7 @@ void main(){
   vec3 N=vec3(0,SLV_S,SLV_K),C=SLV_C+N*.03; float t=dot(C-ro,N)/dot(rd,N); vec3 q=ro+t*rd-C;
   vec2 su=vec2(q.x,q.y*SLV_K-q.z*SLV_S)/SLV_H*.5+.5; float ed=min(min(su.x,1.-su.x),min(su.y,1.-su.y)); vec3 sc=art(su); float fib=h12(floor(su*900.))*.5+h12(floor(su*vec2(260.,900.)))*.5; float ring=smoothstep(.012,.0,abs(length(su-.5)-.462))*.5; float wear=smoothstep(.007,.0,ed+(h12(floor(su*140.))-.5)*.004)*.4+ring*.07*h12(floor(su*170.)); sc=mix(sc,vec3(.74,.70,.62),wear)*(.965+.05*fib); if(all(greaterThan(su,vec2(-.02)))&&all(lessThan(su,vec2(1.02)))) c+=texelFetch(uD1,px,0).rgb*cov.x*sc;
   vec3 w=texelFetch(uD3,px,0).rgb*cov.z; t=(WALL_Z-ro.z)/rd.z; vec2 p=((ro+t*rd).xy-WALLBOX.xy)/(WALLBOX.zw-WALLBOX.xy);
-  float k=all(greaterThan(p,vec2(0)))&&all(lessThan(p,vec2(1)))?texture(uText,p).a*uTextOn:0.;
+  float k=texture(uText,p).a*uTextOn; if(any(lessThan(p,vec2(0)))||any(greaterThan(p,vec2(1)))) k=0.; // read outside the test: inside it, the edges pick a blurred size and show as a faint box
   c+=w*mix(vec3(1),uInk,k);
   o=vec4(c*uExp,1.); oD=vec4(texelFetch(uD2,px,0).rgb*cov.y*uExp,1.);
 }`;
