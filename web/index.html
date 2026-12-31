@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Deadwax turntable</title>
+<meta name="claude:search" content="A photorealistic 3D turntable that spins whatever record is playing, with the cover art on the sleeve and label. Four lit rooms, real turntables and speakers, camera angles, vinyl colours and playback controls. Drag to look around, drop in audio files to play them. A vinyl record player visualiser and living wallpaper.">
+<meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='15' fill='%23141210'/><circle cx='16' cy='16' r='6' fill='%23e4532f'/><circle cx='16' cy='16' r='1.5' fill='%23fff'/></svg>">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;700;800&display=swap" media="print" onload="this.media='all'">
+<link rel="stylesheet" href="style.css"></head>
+<body><canvas id="stage" aria-label="A turntable in a room. Click the record to play or pause, drag to look around."></canvas>
+<p id="sub" hidden></p>
+<section id="bar" aria-label="Now playing">
+  <p id="hold" role="status" hidden></p><p id="say" role="status" hidden></p>
+  <div id="now"><h1 id="song">Deadwax</h1><p id="by"></p></div>
+  <div id="ctl"><button id="prev" aria-label="Previous"><svg viewBox="0 0 24 24"><path d="M6 5h2.4v14H6zM19 5v14L9 12z"/></svg></button><button id="play" aria-label="Play"><svg viewBox="0 0 24 24"><path class="p" d="M7 4.5v15l13-7.5z"/><path class="q" d="M6.5 5h4v14h-4zM13.500 5h4v14h-4z"/></svg></button><button id="next" aria-label="Next"><svg viewBox="0 0 24 24"><path d="M15.600 5H18v14h-2.400zM5 5v14l10-7z"/></svg></button></div>
+  <div id="time"><span id="cur">0:00</span><input id="seek" type="range" min="0" max="1" value="0" step="1" aria-label="Position in song"><span id="len"></span></div>
+  <div id="more"><button id="spk" aria-pressed="false" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="evenodd" d="M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm0 2v16h10V4zm5 6.500a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zM12 5.500a1.500 1.500 0 1 1 0 3 1.500 1.500 0 0 1 0-3z"/></svg><span id="spkT">Play here</span></button><button id="gear" aria-label="Settings" aria-expanded="false" aria-controls="panel"><svg viewBox="0 0 24 24"><path d="M4 6h9v2H4zm13 0h3v2h-3zM14 4h2v6h-2zM4 16h3v2H4zm7 0h9v2h-9zM8 14h2v6H8z"/></svg></button><button id="full" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 4h6v2H6v4H4zm10 0h6v6h-2V6h-4zM4 14h2v4h4v2H4zm14 0h2v6h-6v-2h4z"/></svg></button></div>
+</section>
+<aside id="panel" role="dialog" aria-labelledby="panelTitle" hidden>
+  <header><h2 id="panelTitle">Settings</h2><button id="close" aria-label="Close settings"><svg viewBox="0 0 24 24"><path d="m6.400 5 5.600 5.600L17.600 5 19 6.400 13.400 12l5.600 5.600-1.400 1.400-5.600-5.600L6.400 19 5 17.600 10.600 12 5 6.400z"/></svg></button></header>
+  <div id="tabs" role="tablist" aria-label="Settings sections">
+    <button role="tab" id="t-music" aria-controls="p-music" aria-selected="true">Music</button><button role="tab" id="t-scene" aria-controls="p-scene" aria-selected="false" tabindex="-1">Scene</button><button role="tab" id="t-gear" aria-controls="p-gear" aria-selected="false" tabindex="-1">Equipment</button><button role="tab" id="t-display" aria-controls="p-display" aria-selected="false" tabindex="-1">Display</button>
+  </div>
+  <div id="pages">
+    <div role="tabpanel" id="p-music" aria-labelledby="t-music">
+      <p id="status" role="status"></p><p id="from" hidden></p>
+      <section id="svc" hidden aria-labelledby="h-svc">
+        <h3 id="h-svc">Music services</h3>
+        <div class="card">
+          <div class="item"><div class="txt"><b>Spotify</b><small id="spState"></small></div><button id="spBtn" class="btn">Connect</button></div>
+          <p id="spNote" role="status"></p>
+          <label class="item sw" id="hereRow" hidden><span class="txt"><b>Use this page as a speaker</b><small>Plays Spotify through this tab. Needs Premium.</small></span><input type="checkbox" id="here"></label>
+          <div id="hereBox" class="more" hidden><p id="hereNote" role="status"></p><button id="hereBtn" class="btn">Play here</button></div>
+          <button id="idBtn" class="item nav" aria-expanded="false" aria-controls="idBox">Use your own client ID</button>
+          <div id="idBox" class="more" hidden>
+            <ol><li>In the <a href="https://developer.spotify.com/dashboard" target="_blank" rel="noopener">Spotify dashboard</a>, create an app. Choose Web API and Web Playback SDK.</li><li>Give it this redirect address:</li></ol>
+            <div class="copy"><input id="redir" readonly aria-label="Redirect address"><button data-copy="redir" class="btn">Copy</button></div>
+            <ol start="3"><li>Paste the app’s client ID. Never the client secret.</li></ol>
+            <form class="copy" id="idForm"><input id="clientId" aria-label="Spotify client ID" autocomplete="off" spellcheck="false" maxlength="40"><button class="btn">Connect</button></form>
+            <p id="idNote" role="status">Saved in this browser, so you do this once.</p>
+          </div>
+          <div class="item"><div class="txt"><b>Apple Music and TIDAL</b><small>Through the Web Scrobbler extension</small></div><button class="setup btn" aria-expanded="false" aria-controls="hookBox">Set up</button></div>
+          <div id="hookBox" class="more" hidden>
+            <p>These two can’t be signed in to, so your browser tells this page what’s playing.</p>
+            <ol><li>Install the <a href="https://web-scrobbler.com" target="_blank" rel="noopener">Web Scrobbler</a> extension.</li><li>In its account settings, add a Webhook with any name and this address:</li></ol>
+            <div class="copy"><input id="hookUrl" readonly aria-label="Your private address"><button data-copy="hookUrl" class="btn">Copy</button></div>
+            <ol start="3"><li>Play something at music.apple.com or tidal.com.</li></ol>
+            <p>Using the Music app on a Mac? Run <code>node server.js --send=</code> followed by the address.</p>
+            <p>Keep the address private: anyone who has it can change what shows here.</p>
+            <p id="heard" role="status"></p>
+          </div>
+        </div>
+      </section>
+      <section aria-labelledby="h-local">
+        <h3 id="h-local">Without a service</h3>
+        <div class="card">
+          <div class="item"><div class="txt"><b>Your audio files</b><small>They stay on this computer</small></div><label class="file btn" for="files">Choose<input type="file" id="files" accept="audio/*" multiple></label></div>
+          <div class="item"><div class="txt"><b>Sample records</b><small>A silent demonstration</small></div><button id="useCrate" class="btn">Show</button></div>
+          <div class="item"><div class="txt"><b>Local helper</b><small>Follows the players on this computer</small></div><button id="useHelper" class="btn" hidden>Use</button></div>
+        </div>
+      </section>
+      <section aria-labelledby="h-sound">
+        <h3 id="h-sound">Sound</h3>
+        <div class="card"><div class="item rg"><label for="crackle" class="txt"><b>Surface noise</b><small>Hiss and crackle over the music</small></label><output id="crackleVal" for="crackle"></output><input type="range" id="crackle" min="0" max="1" step="0.05"></div></div>
+      </section>
+      <button id="forget" class="btn danger" hidden>Disconnect everything</button>
+    </div>
+    <div role="tabpanel" id="p-scene" aria-labelledby="t-scene" hidden>
+      <section><h3 id="h-room">Room</h3><div class="ch tiles" id="c-room" aria-labelledby="h-room"></div></section>
+      <section><h3 id="h-view">Camera</h3><div class="ch seg" id="c-view" aria-labelledby="h-view"></div></section>
+      <section><h3 id="h-vinyl">Vinyl colour</h3><div class="ch discs" id="c-vinyl" aria-labelledby="h-vinyl"></div></section>
+      <section><h3 id="h-label">Record label</h3><div class="ch seg" id="c-label" aria-labelledby="h-label"></div></section>
+      <section><div class="card"><label class="item sw"><span class="txt"><b>Colour the room from the cover</b><small>Lighting picks up the artwork’s colours</small></span><input type="checkbox" id="artLight"></label></div></section>
+    </div>
+    <div role="tabpanel" id="p-gear" aria-labelledby="t-gear" hidden>
+      <section><h3 id="h-deck">Turntable</h3><div class="ch list card" id="c-deck" aria-labelledby="h-deck"></div></section>
+      <section><h3 id="h-speakers">Speakers</h3><div class="ch list card" id="c-speakers" aria-labelledby="h-speakers"></div></section>
+    </div>
+    <div role="tabpanel" id="p-display" aria-labelledby="t-display" hidden>
+      <section><h3 id="h-title">Song title</h3><div class="ch seg" id="c-title" aria-labelledby="h-title"></div></section>
+      <section id="lyr" hidden><h3 id="h-lyrics">Lyrics</h3><div class="ch seg" id="c-lyrics" aria-labelledby="h-lyrics"></div><p id="lyrNote" role="status"></p></section>
+      <section><h3 id="h-quality">Picture quality</h3><div class="ch seg" id="c-quality" aria-labelledby="h-quality"></div><p class="hint">Higher is sharper and works the graphics card harder.</p></section>
+      <section><div class="card"><label class="item sw"><span class="txt"><b>Smoother spin</b><small>More frames a second. Uses more power.</small></span><input type="checkbox" id="smooth"></label></div></section>
+      <section class="keys" aria-labelledby="h-keys"><h3 id="h-keys">Keyboard shortcuts</h3><dl class="card">
+        <div><dt>Play or pause</dt><dd><kbd>Space</kbd></dd></div><div><dt>Previous or next</dt><dd><kbd>←</kbd><kbd>→</kbd></dd></div><div><dt>Change room</dt><dd><kbd>1</kbd>–<kbd>4</kbd></dd></div><div><dt>Change camera</dt><dd><kbd>V</kbd></dd></div><div><dt>Settings</dt><dd><kbd>S</kbd></dd></div><div><dt>Full screen</dt><dd><kbd>F</kbd></dd></div>
+      </dl></section>
+    </div>
+  </div>
+</aside>
+<div id="fail" hidden><h2>The turntable can’t draw here</h2><p id="failWhy"></p><p>Try a current version of Chrome, Edge, Safari or Firefox with hardware acceleration on.</p></div>
+<script type="module" src="app.js"></script></body></html>
