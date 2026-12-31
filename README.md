@@ -2,7 +2,7 @@
 
 ![A path-traced turntable playing a record between two speakers](docs/deadwax.jpg)
 
-[Try it with sample records](https://mehtaverse.dev/deadwax/play/), no install needed.
+[Open it in your browser](https://deadwax.mehtaverse.dev/), no install needed. It starts with sample records; connect your own music in Settings.
 
 A 3D turntable that spins whatever you're playing. It runs in a browser on any computer, or as a live desktop on a Mac. No packages, no build step, no account.
 
