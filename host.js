@@ -179,7 +179,7 @@ function heard(s, d) {
 }
 
 /* ---- web server ----------------------------------------------------------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }, FILES = new Set(['index.html', 'style.css', 'app.js', 'renderer.js', 'shaders.js', 'gear.js', 'sources.js']), lyr = new Map();
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg' }, FILES = new Set(['index.html', 'style.css', 'app.js', 'renderer.js', 'shaders.js', 'gear.js', 'sources.js', 'preview.jpg']), lyr = new Map();
 const SAFE = { 'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; script-src 'self' 'unsafe-inline' https://sdk.scdn.co; frame-src https://sdk.scdn.co; img-src 'self' data: blob:; media-src blob:; frame-ancestors 'none'; base-uri 'none'" };
 const cookie = (q, k) => (q.headers.cookie || '').split(/;\s*/).find(c => c.startsWith(k + '='))?.slice(k.length + 1) || '';
 const CLIENT_COOKIE = (SECURE ? '__Host-' : '') + 'runout-client', ownClient = q => (cookie(q, CLIENT_COOKIE).match(/^[0-9a-f]{32}$/i) || [''])[0];

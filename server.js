@@ -86,7 +86,7 @@ async function command(what, to) {
 }
 
 /* ---- web server ----------------------------------------------------------- */
-const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' }, FILES = new Set(['index.html', 'style.css', 'app.js', 'renderer.js', 'shaders.js', 'gear.js', 'sources.js']);
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg' }, FILES = new Set(['index.html', 'style.css', 'app.js', 'renderer.js', 'shaders.js', 'gear.js', 'sources.js', 'preview.jpg']);
 // Only accept names that point at this machine, so a random website cannot reach the helper through DNS tricks.
 const okHost = h => { const n = (h || '').replace(/:\d+$/, '').toLowerCase(); return ['localhost', '127.0.0.1', '[::1]'].includes(n) || /\.ts\.net$/.test(n) || (SHARE && (/^[\d.]+$/.test(n) || /^\[[\da-f:]+\]$/.test(n) || /^[\w-]+(\.local)?$/.test(n))); };
 const LIMITS = { room: 1, view: 1, deck: 1, speakers: 1, vinyl: 1, label: 1, title: 1, lyrics: 1, quality: 1, artLight: 1, smooth: 1, crackle: 1 }, lyr = new Map();
