@@ -1,9 +1,9 @@
 import { Renderer, ROOMS, DECKS, SPEAKERS, VINYLS, VIEWS } from './renderer.js';
 import { CrateSource, FileSource, HelperSource, palette, square, blankCover, label, wrap } from './sources.js';
 const $ = i => document.getElementById(i), Q = new URLSearchParams(location.search), wallpaper = Q.has('wallpaper');
-const DEFAULTS = { room: 'skylight', view: 'mid', deck: 'sl1200', speakers: 'ls50', vinyl: 'black', label: 'paper', artLight: true, title: 'corner', lyrics: 'off', crackle: 0, quality: 'balanced', smooth: false };
+const DEFAULTS = { room: 'skylight', view: 'mid', deck: 'sl1200', speakers: 'ls50', vinyl: 'black', label: 'paper', artLight: true, title: 'corner', lyrics: 'off', crackle: .5, quality: 'balanced', smooth: false, v: 2 };
 let S = { ...DEFAULTS }, track = null, at = 0, src = null, lines = null, shown = '', artKey = '', nextKey = '', helper = null;
-try { const o = JSON.parse(localStorage.runout || '{}'); if (!o.deck) delete o.label; delete o.finish; Object.assign(S, o); } catch {} // settings saved before the real decks came: move to the printed label once
+try { const o = JSON.parse(localStorage.runout || '{}'); if (!o.deck) delete o.label; delete o.finish; if (!o.v) { if (!o.crackle) delete o.crackle; delete o.v; } Object.assign(S, o); } catch {} // settings saved before the real decks came: move to the printed label once. Those from before v 2 have the old default, no surface noise: give them the new one once
 
 let R; try { R = new Renderer($('stage')); } catch (e) { $('fail').hidden = false; $('load').className = ''; $('failWhy').textContent = String(e.message).slice(0, 300); throw e; }
 const still = matchMedia('(prefers-reduced-motion:reduce)'); const calm = () => { R.still = still.matches; R.wake(); }; still.onchange = calm;
@@ -54,6 +54,8 @@ let ac, gain; function crackle() { const v = S.crackle > 0 && track?.playing && 
   if (!ac) { ac = new AudioContext(); const n = ac.sampleRate*7, b = ac.createBuffer(2, n, ac.sampleRate); for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); let l = 0; for (let i = 0; i < n; i++) { l += (Math.random()*2 - 1 - l)*.12; d[i] = l*.035; } for (let k = 0; k < 95; k++) { const o = Math.random()*(n - 300) | 0, a = Math.random()**3*.55, w = 8 + Math.random()*50; for (let i = 0; i < 260; i++) d[o+i] += a*Math.exp(-i/w)*(Math.random()*2 - 1); } }
     const s = ac.createBufferSource(); s.buffer = b; s.loop = true; gain = ac.createGain(); gain.gain.value = 0; s.connect(gain).connect(ac.destination); s.start(); } ac.resume(); gain.gain.setTargetAtTime(v, ac.currentTime, .3); }
 
+for (const e of ['pointerdown', 'keydown']) addEventListener(e, () => { if (ac?.state === 'suspended') ac.resume(); }, true); // browsers hold sound back until the first click or key
+
 /* settings */
 const CHOICES = { room: ROOMS, view: VIEWS, deck: DECKS, speakers: SPEAKERS, vinyl: Object.fromEntries(Object.entries(VINYLS).map(([k, v]) => [k, { name: k === 'art' ? 'Match art' : v[0], c: v[1] }])), label: { art: { name: 'Cover art' }, paper: { name: 'Printed' } }, title: { corner: { name: 'Corner' }, wall: { name: 'On the wall' }, off: { name: 'Off' } }, lyrics: { off: { name: 'Off' }, subtitles: { name: 'Subtitles' }, wall: { name: 'On the wall' } }, quality: { light: { name: 'Light' }, balanced: { name: 'Balanced' }, high: { name: 'High' } } };
 for (const [k, o] of Object.entries(CHOICES)) { const el = $('c-' + k), add = (to, tag, text) => to.appendChild(Object.assign(document.createElement(tag), { textContent: text })); el.setAttribute('role', 'radiogroup');
@@ -88,7 +90,7 @@ const act = f => () => src?.[f](); $('play').onclick = act('toggle'); $('next').
 $('seek').onpointerdown = () => dragging = true; $('seek').oninput = e => { dragging = true; $('cur').textContent = mmss(+e.target.value); }; $('seek').onchange = e => { dragging = false; track.position = +e.target.value; slip = 0; at = performance.now(); src?.seek(+e.target.value); tick(); };
 const panel = v => { const p = $('panel'), open = v ?? p.hidden, inside = p.contains(document.activeElement); p.hidden = !open; document.body.classList.toggle('sheet', open); $('gear').setAttribute('aria-expanded', open); if (open) $('close').focus(); else if (v === false || inside) $('gear').focus(); }; $('gear').onclick = () => panel(); $('close').onclick = () => panel(false);
 $('full').onclick = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.()?.catch(() => {});
-const use = s => { src?.stop?.(); src = s; }, sample = () => { helper = null; use(new CrateSource(emit)); $('status').textContent = hosted ? 'Showing sample records, with no sound. Connect a service to follow your music.' : 'Showing sample records, with no sound. To hear music, drop audio files on the page.'; };
+const use = s => { src?.stop?.(); src = s; }, sample = () => { helper = null; use(new CrateSource(emit)); $('status').textContent = hosted ? 'Showing sample records, with no music. Connect a service to follow your music.' : 'Showing sample records, with no music. To hear music, drop audio files on the page.'; };
 const files = l => { const a = [...l].filter(f => f.type.startsWith('audio/') || /\.(mp3|m4a|flac|wav|ogg|aac|opus)$/i.test(f.name)); if (!a.length) { $('status').textContent = 'No audio files in that selection.'; return; } helper = null; artKey = ''; use(new FileSource(emit, a)); $('status').textContent = `Playing ${a.length} of your files. They stay on this computer.`; };
 $('files').onchange = e => { files(e.target.files); e.target.value = ''; }; addEventListener('dragover', e => { e.preventDefault(); document.body.classList.add('drop'); }); addEventListener('dragleave', e => { if (!e.relatedTarget) document.body.classList.remove('drop'); }); addEventListener('drop', e => { e.preventDefault(); document.body.classList.remove('drop'); files(e.dataTransfer.files); });
 $('useCrate').onclick = sample; $('useHelper').onclick = () => connect(true);
