@@ -5,7 +5,7 @@ const DEFAULTS = { room: 'skylight', view: 'mid', deck: 'sl1200', speakers: 'ls5
 let S = { ...DEFAULTS }, track = null, at = 0, src = null, lines = null, shown = '', artKey = '', nextKey = '', helper = null;
 try { const o = JSON.parse(localStorage.runout || '{}'); if (!o.deck) delete o.label; delete o.finish; Object.assign(S, o); } catch {} // settings saved before the real decks came: move to the printed label once
 
-let R; try { R = new Renderer($('stage')); } catch (e) { $('fail').hidden = false; $('failWhy').textContent = String(e.message).slice(0, 300); throw e; }
+let R; try { R = new Renderer($('stage')); } catch (e) { $('fail').hidden = false; $('load').className = ''; $('failWhy').textContent = String(e.message).slice(0, 300); throw e; }
 const still = matchMedia('(prefers-reduced-motion:reduce)'); const calm = () => { R.still = still.matches; R.wake(); }; still.onchange = calm;
 
 /* render loop: sleeps completely when nothing on screen is moving */
@@ -67,7 +67,16 @@ for (const b of tabs) b.onclick = () => tab(b);
 $('tabs').onkeydown = e => { const n = tabs.length, i = tabs.indexOf(e.target), to = { ArrowRight: (i + 1) % n, ArrowLeft: (i + n - 1) % n, Home: 0, End: n - 1 }[e.key]; if (to === undefined) return; e.preventDefault(); e.stopPropagation(); tab(tabs[to]); tabs[to].focus(); };
 for (const k of ['artLight','smooth']) $(k).onchange = e => change({ [k]: e.target.checked }); $('crackle').oninput = e => change({ crackle: +e.target.value });
 const noise = () => { const v = +S.crackle || 0, t = v ? Math.round(v*100) + '%' : 'Off'; $('crackle').value = v; $('crackle').style.setProperty('--p', v*100 + '%'); $('crackle').setAttribute('aria-valuetext', t); $('crackleVal').textContent = t; };
-function change(o) { const was = S; S = { ...S, ...o }; try { localStorage.runout = JSON.stringify(S); } catch {} helper?.save(S); apply(was); }
+// Says what is being drawn, from the click until the first sharp picture of it. New gear can hold the page up while the graphics
+// card prepares, so the change itself waits until this has been painted.
+const DRAWN = { room: v => `Loading ${ROOMS[v].name}`, deck: v => `Loading ${DECKS[v].name}`, speakers: v => `Loading ${SPEAKERS[v].name}`, view: v => `Moving to ${VIEWS[v].name.toLowerCase()} view`, vinyl: () => 'Changing the vinyl', label: () => 'Changing the label', quality: () => 'Redrawing', artLight: () => 'Changing the lights' };
+let before = null; const loading = (text, el) => { document.querySelectorAll('.ch [data-busy]').forEach(e => delete e.dataset.busy); if (el) el.dataset.busy = ''; $('load').classList.toggle('on', !!text); if (text) $('loadT').textContent = text; };
+R.onpicture = () => { if (!before) loading(''); };
+function change(o) {
+  const k = Object.keys(o).find(k => DRAWN[k] && o[k] !== S[k]), was = S; S = { ...S, ...o }; try { localStorage.runout = JSON.stringify(S); } catch {} helper?.save(S);
+  if (!k) { if (!before) apply(was); return; } loading(DRAWN[k](S[k]), $(`${k}-${S[k]}`)?.parentElement); if (before) return; before = was;
+  let ran = false; const go = () => { if (ran) return; ran = true; const w = before; before = null; apply(w); }; requestAnimationFrame(() => setTimeout(go, 20)); setTimeout(go, 250); // the second is for a hidden tab, where frames stop
+}
 function apply(was = {}) {
   for (const k in CHOICES) { if (!CHOICES[k][S[k]]) S[k] = DEFAULTS[k]; $(`${k}-${S[k]}`).checked = true; } for (const k of ['artLight','smooth']) $(k).checked = S[k]; noise();
   R.maxPx = { light: 7e5, balanced: 3e6, high: 5e6 }[S.quality]; R.maxOut = { light: 2e6, balanced: 8.3e6, high: 8.3e6 }[S.quality]; R.set({ room: S.room, deck: S.deck, speakers: S.speakers, vinyl: S.vinyl, artLight: S.artLight }); R.grain = 0; R.redraw(); if (was.view !== S.view) R.view(S.view, !was.view);

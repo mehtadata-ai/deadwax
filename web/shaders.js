@@ -408,6 +408,14 @@ bool sound(vec4 v){ uvec4 e=floatBitsToUint(v)&0x7f800000u; return all(lessThan(
 vec3 onb(vec3 n,vec3 v){ float s=n.z>=0.?1.:-1.,a=-1./(s+n.z),b=n.x*n.y*a; return v.x*vec3(1.+s*n.x*n.x*a,s*b,-s*n.x)+v.y*vec3(b,s+n.y*n.y*a,-n.y)+v.z*n; }
 vec3 cosDir(vec3 n){ float r=rnd(),a=6.2831853*rnd(); return onb(n,vec3(sqrt(r)*vec2(cos(a),sin(a)),sqrt(1.-r))); }
 
+// Light from the lamps at a point: returns what a dull surface scatters, and puts the shine of a surface of roughness a2 in sh.
+vec3 lamps(vec3 p,vec3 n,vec3 g,vec3 v,float a2,out vec3 sh){ vec3 sum=vec3(0); sh=vec3(0);
+  for(int i=0;i<3;i++){ vec3 c=cross(uLU[i],uLV[i]); float A=length(c); if(A<1e-4) continue;
+    vec3 to=uLC[i]+uLU[i]*(rnd()*2.-1.)+uLV[i]*(rnd()*2.-1.)-p; float d2=dot(to,to),d=sqrt(d2); to/=d; float cs=dot(n,to); if(cs<=0.||dot(g,to)<=0.) continue;
+    float w=abs(dot(c/A,to))*A*4./max(d2,.15); if(blocked(p,to,d-.01)) continue; sum+=uLE[i]*w*cs/PI;
+    if(a2>0.){ float nh=max(dot(n,normalize(to+v)),0.),q=nh*nh*(a2-1.)+1.; sh+=uLE[i]*min(w*a2/(PI*q*q)*.25/max(dot(n,v),.15),20.); } }
+  return sum; }
+
 void main(){
   vec4 O[4]; O[0]=O[1]=O[2]=O[3]=vec4(0); vec4 gN=vec4(0),gC=vec4(0); vec3 gA=vec3(0);
   rs=uint(gl_FragCoord.x)*1973u+uint(gl_FragCoord.y)*9277u*4096u+uint(uSeed)*26699u; rnd(); rnd();
@@ -418,7 +426,7 @@ void main(){
     vec3 rd=camRay(gl_FragCoord.xy+j*.9),ro=uCamPos;
     float ra=sqrt(lens.x)*uAperture,an=6.2831853*lens.y; vec3 fp=ro+rd*uFocus/dot(rd,uCamZ);
     ro+=(uCamX*cos(an)+uCamY*sin(an))*ra; rd=normalize(fp-ro);
-    vec3 L=vec3(0),T=vec3(1); int ch=0; bool spec=true;
+    vec3 L=vec3(0),T=vec3(1); int ch=0; bool spec=true,soft=false; // soft: light has scattered once, so a mirror-like hit on a lamp after that is only a speck
     for(int b=0;b<4;b++){
       trace(ro,rd,b==0?2:spec?1:0);
       if(hI==NONE){ L+=T*env(rd); if(b==0){ gA+=L; gN.w+=60.; } break; }
@@ -451,16 +459,15 @@ void main(){
         float D=a2/(PI*d*d)*.25/max(nv,.15); L+=T*min(D*max(dot(n,sd),0.)*F,6.)*uSunCol*(m.metal?m.alb:vec3(1)); }
       // Follow reflections and body colour in proportion to how much light each returns. A black surface is nearly all reflection.
       float P=m.metal?1.:max(F,min(.9,F/(F+(1.-F)*dot(m.alb,vec3(.3,.6,.1))+1e-5)));
-      if(b==0&&!m.metal&&m.spec>0.&&m.rough>.3&&uLE[0].r>0.) P=max(P,.35); // look for lamps in dull surfaces more often, so a rare hit doesn't leave a bright speck
+      // A dull surface rarely bounces a ray straight into a lamp, and the odd hit leaves a bright speck. So look at the lamps directly instead.
+      bool dull=!m.metal&&m.rough>.3; vec3 lit=vec3(0); if(dull&&b==0){ vec3 sh; float a=m.rough*m.rough; lit=lamps(p,n,g,v,m.spec>0.?a*a:0.,sh); O[ch==3?3:0].rgb+=min(T*F*sh,vec3(6)); }
       if(rnd()<P){ // specular bounce
         if(!m.metal) T*=F/P;
-        vec3 h=normalize(n+onb(n,vec3(gauss()*m.rough*m.rough*.8,0.))); rd=reflect(rd,h); if(dot(rd,g)<=0.) rd=reflect(rd,g); if(m.metal) T*=m.alb; else if(b==0&&!vinyl) ch=ch==3?3:0; ro=p; spec=true; }
+        vec3 h=normalize(n+onb(n,vec3(gauss()*m.rough*m.rough*.8,0.))); rd=reflect(rd,h); if(dot(rd,g)<=0.) rd=reflect(rd,g); if(m.metal) T*=m.alb; else if(b==0&&!vinyl) ch=ch==3?3:0; ro=p; spec=!dull&&!soft; }
       else {
         T*=m.alb*(1.-F)/(1.-P); if(vis>0.) L+=T*uSunCol*max(dot(n,sd),0.)/PI;
-        for(int i=0;i<3;i++){ vec3 c=cross(uLU[i],uLV[i]); float A=length(c); if(A<1e-4) continue;
-          vec3 to=uLC[i]+uLU[i]*(rnd()*2.-1.)+uLV[i]*(rnd()*2.-1.)-p; float d2=dot(to,to),d=sqrt(d2); to/=d; float cs=dot(n,to); if(cs<=0.||dot(g,to)<=0.) continue;
-          float w=cs*abs(dot(c/A,to))*A*4./max(d2,.15)/PI; if(!blocked(p,to,d-.01)) L+=T*uLE[i]*w; }
-        rd=cosDir(n); if(dot(rd,g)<=0.) rd=reflect(rd,g); ro=p; spec=false; }
+        vec3 sh; if(!(dull&&b==0)) lit=lamps(p,n,g,v,0.,sh); L+=T*lit;
+        rd=cosDir(n); if(dot(rd,g)<=0.) rd=reflect(rd,g); ro=p; spec=false; soft=true; }
       if(b>1){ float q=clamp(max(T.r,max(T.g,T.b)),.05,1.); if(rnd()>q) break; T/=q; }
     }
     if(!sound(vec4(L,0.))) L=vec3(0); L=clamp(L,vec3(0),vec3(ch==1||ch==3?4.:9.));
@@ -470,6 +477,35 @@ void main(){
   if(!sound(gN)) gN=vec4(0,1,0,5)*float(uSpp); if(!sound(vec4(gA,0.))) gA=vec3(0);
   float k=1./float(uSpp); for(int i=0;i<4;i++){ O[i].rgb*=k; float l=dot(O[i].rgb,vec3(.3,.6,.1)); O[i].a=l*l; }
   oBase=O[0]; oSleeve=O[1]; oDisc=O[2]; oWall=O[3]; oNorm=gN*k; oAlb=vec4(gA*k,1.); oCov=gC*k;
+}`;
+
+// CARRY keeps the preview smooth while things move. It finds where each point was in the last picture and mixes that light in,
+// but only if the same surface was there. Mixing pixel by pixel instead leaves ghosts of the old view.
+export const CARRY = `#version 300 es
+precision highp float; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; layout(location=2) out vec4 o2; layout(location=3) out vec4 o3;
+${CAMERA}
+uniform sampler2D uN0,uN1,uN2,uN3,uNN,uNA,uNC,uH0,uH1,uH2,uH3,uHN,uHA,uHC; uniform vec3 uOPos,uOX,uOY,uOZ; uniform float uOF,uAlpha; uniform int uTight;
+const vec3 LUM=vec3(.3,.6,.1);
+void now(ivec2 p,out vec4 v[4]){ v[0]=texelFetch(uN0,p,0); v[1]=texelFetch(uN1,p,0); v[2]=texelFetch(uN2,p,0); v[3]=texelFetch(uN3,p,0); }
+void old(ivec2 p,out vec4 v[4]){ v[0]=texelFetch(uH0,p,0); v[1]=texelFetch(uH1,p,0); v[2]=texelFetch(uH2,p,0); v[3]=texelFetch(uH3,p,0); }
+void main(){
+  ivec2 p=ivec2(gl_FragCoord.xy),top=ivec2(uRes)-1; vec4 v[4],h[4],w[4]; now(p,v);
+  if(uAlpha<1.){
+    vec4 np=texelFetch(uNN,p,0),cp=texelFetch(uNC,p,0); vec3 ap=max(texelFetch(uNA,p,0).rgb,.004),N=normalize(np.xyz+1e-5),x=uCamPos+camRay(vec2(p)+.5)*np.w,d=x-uOPos; float z=dot(d,uOZ),W=0.; for(int i=0;i<4;i++) h[i]=vec4(0);
+    if(z>.05){ vec2 b=(vec2(dot(d,uOX),dot(d,uOY))/z*uOF*uRes.y+uRes)*.5-.5,f=fract(b); ivec2 c=ivec2(floor(b));
+      for(int j=0;j<4;j++){ ivec2 e=ivec2(j&1,j>>1),q=c+e; if(any(lessThan(q,ivec2(0)))||any(greaterThan(q,top))) continue;
+        vec4 nq=texelFetch(uHN,q,0),cq=texelFetch(uHC,q,0); vec2 r=((vec2(q)+.5)*2.-uRes)/uRes.y; vec3 y=uOPos+normalize(uOX*r.x+uOY*r.y+uOZ*uOF)*nq.w,dn=nq.xyz-np.xyz,dc=cq.xyz-cp.xyz;
+        if(abs(dot(N,y-x))>.008*np.w||dot(dn,dn)>.12||dot(dc,dc)>.1) continue;
+        float g=(e.x==1?f.x:1.-f.x)*(e.y==1?f.y:1.-f.y)+1e-4; old(q,w); vec3 k=ap/max(texelFetch(uHA,q,0).rgb,.004); float l=dot(k,LUM); h[0]+=vec4(w[0].rgb*k,w[0].a*l*l)*g;
+        for(int i=1;i<4;i++){ float m=cp[i-1]/max(cq[i-1],.004); h[i]+=vec4(w[i].rgb*m,w[i].a*m*m)*g; } W+=g; } }
+    if(W>.02){
+      for(int i=0;i<4;i++) h[i]/=W;
+      if(uTight==1){ // the arm's shadow slides over surfaces that stay put, so old light must also look like its new surroundings
+        float a[4],s[4],k=0.; for(int i=0;i<4;i++) a[i]=s[i]=0.;
+        for(int y=-3;y<=3;y++) for(int x2=-3;x2<=3;x2++){ ivec2 q=clamp(p+ivec2(x2,y),ivec2(0),top); vec3 dn=texelFetch(uNN,q,0).xyz-np.xyz; if(dot(dn,dn)>.12) continue; now(q,w); w[0].rgb*=ap/max(texelFetch(uNA,q,0).rgb,.004); for(int i=0;i<4;i++){ float l=dot(w[i].rgb,LUM); a[i]+=l; s[i]+=l*l; } k++; }
+        for(int i=0;i<4;i++){ float m=a[i]/k,sd=sqrt(max(s[i]/k-m*m,0.)),l=dot(h[i].rgb,LUM); h[i].rgb*=clamp(l,m-sd,m+sd)/max(l,1e-5); } }
+      for(int i=0;i<4;i++) v[i]=mix(h[i],v[i],uAlpha); } }
+  o0=v[0]; o1=v[1]; o2=v[2]; o3=v[3];
 }`;
 
 // DENOISE smooths the light, not the picture: surface colours are divided out first and put back in BAKE, so wood grain and edges stay sharp.
@@ -486,13 +522,13 @@ void main(){
   vec4 np=texelFetch(uNorm,p,0),cp=texelFetch(uCov,p,0); vec3 ap=texelFetch(uAlb,p,0).rgb; vec4 kp=cover(ap,cp);
   if(uStep==0){
     vec2 f=(vec2(p)+.5)/uRes; float n=all(greaterThanEqual(f,uRect.xy))&&all(lessThanEqual(f,uRect.zw))?uPasses:uDone;
-    float m1[4],m2[4],hi[4],tv[4],k[4]; for(int i=0;i<4;i++){ m1[i]=m2[i]=hi[i]=tv[i]=k[i]=0.; }
+    float m1[4],m2[4],hi[4],h2[4],tv[4],k[4]; for(int i=0;i<4;i++){ m1[i]=m2[i]=hi[i]=h2[i]=tv[i]=k[i]=0.; }
     for(int y=-2;y<=2;y++) for(int x=-2;x<=2;x++){ if(x==0&&y==0) continue; ivec2 q=clamp(p+ivec2(x,y),ivec2(0),top); load(q,w); vec4 kq=cover(texelFetch(uAlb,q,0).rgb,texelFetch(uCov,q,0));
       vec3 nq=texelFetch(uNorm,q,0).xyz; float g=dot(nq-np.xyz,nq-np.xyz)<.2?1.:0.;
-      for(int i=0;i<4;i++) if(kq[i]>.004&&g>0.){ float l=dot(w[i].rgb,LUM)/kq[i],raw=dot(w[i].rgb,LUM); m1[i]+=l; m2[i]+=l*l; hi[i]=max(hi[i],l); tv[i]+=max(w[i].a-raw*raw,0.)/(kq[i]*kq[i]); k[i]+=1.; } }
+      for(int i=0;i<4;i++) if(kq[i]>.004&&g>0.){ float l=dot(w[i].rgb,LUM)/kq[i],raw=dot(w[i].rgb,LUM); m1[i]+=l; m2[i]+=l*l; if(l>hi[i]){ h2[i]=hi[i]; hi[i]=l; } else h2[i]=max(h2[i],l); tv[i]+=max(w[i].a-raw*raw,0.)/(kq[i]*kq[i]); k[i]+=1.; } }
     for(int i=0;i<4;i++){ if(kp[i]<=.004){ s[i]=vec4(0); continue; } vec3 c=i==0?v[0].rgb/max(ap,vec3(.004)):v[i].rgb/kp[i]; float raw=dot(v[i].rgb,LUM),l=raw/kp[i],own=max(v[i].a-raw*raw,0.)/(kp[i]*kp[i]),var;
       if(k[i]>2.){ float mean=m1[i]/k[i],sp=max(m2[i]/k[i]-mean*mean,0.); var=mix(sp,(tv[i]+own)/(k[i]+1.)/max(n,1.),smoothstep(3.,10.,n));
-        float cap=mean+2.5*sqrt(sp)+.02; if(l>cap&&l>hi[i]) c*=cap/l; } // a lone bright speck is noise
+        if(k[i]>8.){ float kk=k[i]-2.,a=(m1[i]-hi[i]-h2[i])/kk,cap=a+3.*sqrt(max((m2[i]-hi[i]*hi[i]-h2[i]*h2[i])/kk-a*a,0.))+.02; if(l>cap){ c*=cap/l; } } } // a speck that its neighbours, bar the two brightest, don't come near is noise
       else var=own/max(n,1.)+l*l*.2/n;
       s[i]=vec4(min(c,vec3(200)),min(var,6e4)); } }
   else {
