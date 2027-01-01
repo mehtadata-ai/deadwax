@@ -4,6 +4,7 @@ html,body{height:100%}body{margin:0;background:#14100d;color:var(--ink);font:500
 #stage{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block;opacity:0;transition:opacity .9s}#stage.ready{opacity:1}
 button,.file{display:grid;place-items:center;min-width:44px;height:44px;border:0;border-radius:22px;background:none;color:inherit;font:inherit;cursor:pointer}svg{width:24px;height:24px;fill:currentColor}
 button:hover,.file:hover{background:rgba(255,255,255,.14)}:focus-visible,.file:focus-within{outline:3px solid var(--hot);outline-offset:2px}
+#logo{position:fixed;top:calc(24px + env(safe-area-inset-top));left:24px;width:clamp(116px,11vw,168px);height:auto;color:#f3ece1;filter:drop-shadow(0 1px 8px rgba(0,0,0,.45));pointer-events:none;transition:opacity .4s}.idle #logo,.wall #logo{opacity:0}
 #bar{position:fixed;inset:auto 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto minmax(120px,300px) auto;align-items:end;gap:8px 20px;padding:90px 24px 20px;background:linear-gradient(transparent,rgba(12,8,6,.78));pointer-events:none;transition:background .5s}
 #bar>*{pointer-events:auto}#now{pointer-events:none;text-shadow:0 1px 14px rgba(0,0,0,.6)}
 h1{margin:0;font-size:clamp(24px,3vw,38px);line-height:1.08;font-weight:800;letter-spacing:-.015em;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}#by{margin:4px 0 0;color:#efe5d8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -71,7 +72,7 @@ button:disabled{opacity:.4;cursor:default}
 /* Same width in every state, so the transport controls do not shift. */
 @media (min-width: 901px) { #spkT { min-width: 6.2em; text-align: left; } }
 /* shown while a change is being drawn. The ring only turns, so it keeps moving when the page itself is busy. */
-#load{position:fixed;left:24px;top:calc(20px + env(safe-area-inset-top));z-index:3;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 12px;border-radius:20px;background:var(--glass);color:var(--ink);font-size:14px;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
+#load{position:fixed;left:24px;top:calc(64px + env(safe-area-inset-top));z-index:3;display:flex;align-items:center;gap:10px;padding:10px 16px 10px 12px;border-radius:20px;background:var(--glass);color:var(--ink);font-size:14px;font-weight:700;box-shadow:0 0 0 1px rgba(255,255,255,.1);opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s,visibility 0s .25s}
 #load.on{opacity:1;visibility:visible;transition:opacity .1s}.wall #load{display:none}
 #load i,.ch [data-busy]::after{box-sizing:border-box;width:18px;height:18px;border-radius:50%;border:2.5px solid rgba(255,255,255,.25);border-top-color:var(--hot);animation:turn .8s linear infinite;will-change:transform}
 .ch [data-busy]::after{content:"";position:absolute;right:11px;top:11px;box-shadow:0 0 0 4px rgba(22,17,14,.85);background:rgba(22,17,14,.85);pointer-events:none}
